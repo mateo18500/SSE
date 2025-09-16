@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAMU • Gestion des SSE</title>
+  <style>
+    :root {
+      --bg: #0f172a;            /* slate-900 */
+      --bg-2: #111827;          /* gray-900 */
+      --panel: #111827;         /* gray-900 */
+      --card: #1f2937;          /* gray-800 */
+      --muted: #9ca3af;         /* gray-400 */
+      --text: #f9fafb;          /* gray-50 */
+      --primary: #1d4ed8;       /* blue-700 */
+      --primary-2: #2563eb;     /* blue-600 */
+      --ok: #059669;            /* emerald-600 */
+      --warn: #f59e0b;          /* amber-500 */
+      --bad: #ef4444;           /* red-500 */
+      --accent: #22d3ee;        /* cyan-400 */
+      --chip: #0b3759;          /* custom */
+      --chip-border: #1f5b88;   /* custom */
+      --shadow: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box }
+    html, body { height: 100% }
+    body {
+      margin: 0; background: linear-gradient(180deg, var(--bg) 0%, #0b1228 100%);
+      color: var(--text); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    .app { display: grid; grid-template-columns: 260px 1fr; grid-template-rows: 64px 1fr; height: 100%; }
+    header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: linear-gradient(90deg, #0b2a66, #0d3b8a); border-bottom: 1px solid rgba(255,255,255,.08); box-shadow: var(--shadow); }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing:.2px }
+    .badge { background: rgba(255,255,255,.1); padding: 4px 8px; border-radius: 999px; font-size: 12px; }
+    .clock { font-variant-numeric: tabular-nums; font-weight: 600 }
+
+    aside { background: rgba(255,255,255,.03); border-right: 1px solid rgba(255,255,255,.06); padding: 12px; backdrop-filter: blur(6px); }
+    .nav { display: grid; gap: 8px; margin-top: 8px }
+    .nav button { appearance: none; border: 1px solid rgba(255,255,255,.08); background: var(--card); color: var(--text); padding: 10px 12px; border-radius: 12px; text-align: left; display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 10px; cursor: pointer; box-shadow: var(--shadow); transition: transform .06s ease, background .2s; }
+    .nav button:hover { transform: translateY(-1px); background: #243041 }
+    .nav .active { outline: 1.5px solid var(--primary-2); background: #1e2a3b }
+
+    main { padding: 16px; overflow: auto; }
+    .grid { display: grid; grid-template-columns: 1.4fr 1.2fr .9fr; gap: 16px; }
+    .card { background: var(--card); border: 1px solid rgba(255,255,255,.06); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); }
+    .card h3 { margin: 0 0 10px 0; font-size: 14px; letter-spacing: .3px; text-transform: uppercase; color: #dbeafe }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px }
+    .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 999px; border:1px solid var(--chip-border); background: linear-gradient(180deg, var(--chip), rgba(8,49,88,.6)); box-shadow: inset 0 1px 0 rgba(255,255,255,.09); font-weight: 600; font-size: 12px }
+    .chip svg { opacity: .9 }
+
+    .stats { display: grid; grid-auto-flow: column; gap: 12px; align-items: stretch }
+    .stat { background: #0f2240; border: 1px solid rgba(255,255,255,.08); padding: 10px 12px; border-radius: 12px; min-width: 120px; display: grid; gap: 4px; }
+    .stat .n { font-size: 22px; font-weight: 800; letter-spacing:.3px }
+    .stat .t { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px }
+
+    .list { display: grid; gap: 10px }
+    .hospital { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center }
+    .bar { height: 8px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; border-radius: 999px }
+
+    .map { height: 240px; border-radius: 12px; background: radial-gradient(80% 60% at 30% 60%, #1c2a48, #0f1b33 70%); position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.06) }
+    .pin { position: absolute; width: 18px; height: 18px; border-radius: 999px; background: var(--primary-2); box-shadow: 0 0 0 3px rgba(37,99,235,.25), var(--shadow) }
+    .pin.h { background: var(--ok) }
+    .pin:hover::after { content: attr(data-label); position: absolute; top: -28px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: 4px 8px; border-radius: 8px; white-space: nowrap; font-size: 12px }
+
+    .resources { display: grid; gap: 10px }
+    .res { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: #0f2240; border: 1px solid rgba(255,255,255,.08) }
+    .res .name { font-weight: 700 }
+    .res small { color: var(--muted) }
+    .tag { padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15) }
+
+    .actions { display: flex; gap: 10px; }
+    .btn { background: var(--primary); border: 1px solid rgba(255,255,255,.15); color: #fff; padding: 8px 12px; border-radius: 10px; cursor: pointer; font-weight: 700; letter-spacing:.2px }
+    .btn.secondary { background: #0f2240 }
+    .btn.warn { background: var(--warn) }
+    .btn.ok { background: var(--ok) }
+
+    footer { grid-column: 2 / -1; padding: 12px 16px; display: flex; gap: 10px; border-top: 1px solid rgba(255,255,255,.06); background: rgba(255,255,255,.03) }
+
+    .muted { color: var(--muted) }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    /* Modal */
+    dialog { border: none; border-radius: 16px; padding: 0; background: var(--card); color: var(--text); box-shadow: var(--shadow); width: 560px; max-width: calc(100% - 24px) }
+    .modal-header { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items:center; justify-content: space-between }
+    .modal-body { padding: 16px; display: grid; gap: 12px }
+    .modal-footer { padding: 12px 16px; display:flex; justify-content: flex-end; gap: 8px; border-top: 1px solid rgba(255,255,255,.08) }
+    .field { display:grid; gap:6px }
+    .field input, .field select, .field textarea { background:#0e1b31; border:1px solid rgba(255,255,255,.12); color:var(--text); border-radius:10px; padding:10px; font:inherit }
+
+    @media (max-width: 1200px) {
+      .grid { grid-template-columns: 1fr; }
+      footer { grid-column: 1 / -1 }
+      .app { grid-template-columns: 1fr; grid-template-rows: 64px auto auto; }
+      aside { grid-row: 2; }
+
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand" aria-label="SAMU">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2l2.4 4.8 5.3.8-3.8 3.7.9 5.3-4.8-2.5-4.8 2.5.9-5.3L4.3 7.6l5.3-.8L12 2z" fill="#22d3ee"/>
+        </svg>
+        <div>
+          <div style="font-size:14px; opacity:.8">SAMU • ARS</div>
+          <div style="font-size:16px">Gestion des Situations Sanitaires Exceptionnelles</div>
+        </div>
+        <span class="badge" title="Niveau de posture">Posture: <strong id="posture">ORANGE</strong></span>
+      </div>
+      <div class="clock" id="clock">--:--</div>
+    </header>
+
+    <aside>
+      <nav class="nav" aria-label="Navigation principale">
+        <button id="navDash" class="active" type="button" onclick="openSection('Tableau de bord')"><span>🏠</span> <span>Tableau de bord</span> <span class="tag">SSE</span></button>
+        <button id="navVict" type="button" onclick="openSection('Gestion des victimes')"><span>🧍‍♀️</span> <span>Gestion des victimes</span> <span class="tag">START</span></button>
+        <button id="navMoyens" type="button" onclick="openSection('Moyens disponibles')"><span>🚑</span> <span>Moyens disponibles</span> <span class="tag">LIVE</span></button>
+        <button id="navMap" type="button" onclick="openSection('Cartographie')"><span>🗺️</span> <span>Cartographie</span> <span class="tag">SIG</span></button>
+        <button id="navRapports" type="button" onclick="openSection(\"Rapport d'historique\")"><span>📄</span> <span>Rapports & Historique</span> <span class="tag">PDF</span></button>
+        <button id="navParams" type="button" onclick="openSection('Paramètres')"><span>⚙️</span> <span>Paramètres</span> <span class="tag">ADMIN</span></button>
+      </nav>
+    </aside>
+
+    <main>
+      <div class="grid">
+        <section class="card" aria-labelledby="alertes">
+          <h3 id="alertes">Alertes actives</h3>
+          <div id="chipList" class="chips" role="list"></div>
+          <div style="margin-top:12px" class="row">
+            <div class="card">
+              <h3>Nombre de victimes estimées</h3>
+              <div class="stats" id="victimStats"></div>
+            </div>
+            <div class="card">
+              <h3>Cartographie (démo)</h3>
+              <div class="map" id="map">
+                <!-- Pins are positioned via JS (percent coordinates) -->
+              </div>
+            </div>
+          </div>
+          <div class="row" style="margin-top:16px">
+            <div class="card">
+              <h3>État des hôpitaux</h3>
+              <div id="hospitals" class="list"></div>
+            </div>
+            <div class="card">
+              <h3>Journal en temps réel</h3>
+              <div id="journal" class="list" style="max-height:240px; overflow:auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="card" aria-labelledby="moyens">
+          <h3 id="moyens">Moyens disponibles</h3>
+          <div class="resources" id="resources"></div>
+        </aside>
+
+        <aside class="card" aria-labelledby="agreg">
+          <h3 id="agreg">Synthèse</h3>
+          <div class="list">
+            <div><span class="muted">Événements du jour:</span> <strong id="evJour">0</strong></div>
+            <div><span class="muted">Moyens engagés:</span> <strong id="moyEngages">0</strong></div>
+            <div><span class="muted">Dernière mise à jour:</span> <strong id="lastUpdate">—</strong></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer>
+      <button class="btn" id="btnNew">Déclarer un événement SSE</button>
+      <button class="btn ok" id="btnDeploy">Déployer des moyens</button>
+      <button class="btn secondary" onclick="window.print()">Exporter rapport PDF</button>
+    </footer>
+  </div>
+
+  <!-- Modal Nouvel Événement -->
+  <dialog id="modalEvent">
+    <form method="dialog">
+      <div class="modal-header">
+        <strong>Nouvel événement SSE</strong>
+        <button class="btn secondary" value="cancel">Fermer</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="type">Type d'événement</label>
+          <select id="type" required>
+            <option value="Attentat">Attentat</option>
+            <option value="Accident collectif">Accident collectif</option>
+            <option value="Catastrophe naturelle">Catastrophe naturelle</option>
+            <option value="Pollution / NRBCe">Pollution / NRBCe</option>
+            <option value="Canicule">Canicule</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gravite">Gravité</label>
+          <select id="gravite">
+            <option value="ROUGE">ROUGE</option>
+            <option value="ORANGE" selected>ORANGE</option>
+            <option value="VERT">VERT</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="lieu">Lieu</label>
+          <input id="lieu" placeholder="Ville / adresse" required />
+        </div>
+        <div class="field">
+          <label for="details">Détails</label>
+          <textarea id="details" rows="3" placeholder="Informations complémentaires"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" value="ok">Ajouter</button>
+      </div>
+    </form>
+  </dialog>
+
+<script>
+// =========================
+//  PERSISTENCE (localStorage)
+// =========================
+const STORAGE_KEY = 'sse_state_v1';
+function defaultState(){
+  return {
+    posture: 'ORANGE',
+    alerts: [
+      { label: 'Attentat', color: 'var(--bad)' },
+      { label: 'Catastrophe naturelle', color: 'var(--warn)' },
+      { label: 'Accidents collectifs', color: 'var(--ok)' }
+    ],
+    victims: [],
+    hospitals: [
+      { name: 'CH Bourges', occ: 76, color: 'var(--bad)' },
+      { name: 'CH Vierzon', occ: 48, color: 'var(--ok)' },
+      { name: 'CH St-Amand', occ: 63, color: 'var(--warn)' },
+      { name: 'CHU Orléans', occ: 28, color: 'var(--ok)' }
+    ],
+    resources: [
+      { key: 'pompiers', icon: '🚒', name: 'Pompiers', dispo: 34, engages: 18 },
+      { key: 'samu', icon: '🚑', name: 'SAMU / SMUR', dispo: 7,  engages: 4 },
+      { key: 'priv', icon: '🚐', name: 'Ambulances privées', dispo: 12, engages: 9 },
+      { key: 'asso', icon: '🟡', name: 'Associations de sécurité civile', dispo: 28, engages: 6 }
+    ],
+    journal: []
+  };
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return defaultState();
+    const st = JSON.parse(raw);
+    // rétro-compat
+    return Object.assign(defaultState(), st);
+  }catch(e){ console.warn('loadState failed', e); return defaultState(); }
+}
+function saveState(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ console.warn('saveState failed', e); }
+  // ping de synchro pour forcer l'évènement 'storage' entre onglets
+  try { localStorage.setItem('sse_sync', String(Date.now())); } catch(e){}
+}
+let state = loadState();
+
+// =========================
+//  DOM SHORTCUTS
+// =========================
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+// =========================
+//  CLOCK & META
+// =========================
+const clockEl = document.getElementById('clock');
+setInterval(() => {
+  const now = new Date();
+  clockEl.textContent = now.toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  document.getElementById('lastUpdate').textContent = now.toLocaleTimeString('fr-FR');
+}, 1000);
+$('#posture').textContent = state.posture;
+
+// =========================
+//  RENDERERS
+// =========================
+function renderChips(){
+  const wrap = document.getElementById('chipList');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  state.alerts.forEach((a, i) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'chip';
+    el.style.borderColor = a.color;
+    el.title = 'Cliquer pour résoudre / retirer';
+    el.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="${a.color}" stroke-width="3"/></svg>${a.label}`;
+    el.addEventListener('click', ()=>{
+      const ok = confirm(`Résoudre et retirer l'alerte:
+${a.label} ?`);
+      if(!ok) return;
+      state.alerts.splice(i,1);
+      saveState();
+      renderChips();
+      log(`Alerte résolue: ${a.label}`);
+    });
+    wrap.appendChild(el);
+  });
+  document.getElementById('evJour').textContent = state.alerts.length;
+}
+function renderVictims(){
+  const box = document.getElementById('victimStats');
+  // recalcul à partir de state.victims
+  const counts = { rouge:0, jaune:0, vert:0, noir:0 };
+  state.victims.forEach(v=>{
+    if(v.tri==='ROUGE') counts.rouge++; else if(v.tri==='JAUNE') counts.jaune++; else if(v.tri==='NOIR') counts.noir++; else counts.vert++;
+  });
+  box.innerHTML = '';
+  const items = [
+    { t: 'Critique (rouge)', n: counts.rouge, clr: 'var(--bad)' },
+    { t: 'Grave (jaune)', n: counts.jaune, clr: 'var(--warn)' },
+    { t: 'Mineure (vert)', n: counts.vert, clr: 'var(--ok)' },
+    { t: 'Décès (noir)', n: counts.noir, clr: '#374151' }
+  ];
+  items.forEach(i=>{
+    const el = document.createElement('div');
+    el.className='stat';
+    el.innerHTML = `<div class="n" style="color:${i.clr}">${i.n}</div><div class="t">${i.t}</div>`;
+    box.appendChild(el);
+  })
+  // liste modale victimes si ouverte
+  const list = document.getElementById('victimesList');
+  if(list){
+    list.innerHTML = '';
+    state.victims.slice().reverse().forEach((v, idx)=>{
+      const row = document.createElement('div');
+      row.className = 'res';
+      row.innerHTML = `<div>${v.icon||'🧍'}</div>
+        <div><div class="name">${v.id}</div>
+        <small class="muted">Triage: ${v.tri}${v.note? ' • '+v.note:''}</small></div>
+        <div class="actions">
+          <button class="btn warn" data-del="${idx}">Supprimer</button>
+        </div>`;
+      list.appendChild(row);
+    });
+    // suppression
+    list.querySelectorAll('[data-del]').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        const rIdx = parseInt(e.currentTarget.getAttribute('data-del'),10);
+        // on supprime par index dans l'ordre reverse
+        const realIdx = state.victims.length - 1 - rIdx;
+        const removed = state.victims.splice(realIdx,1)[0];
+        saveState();
+        renderVictims();
+        log(`Victime supprimée: ${removed.id}`);
+      });
+    });
+  }
+}
+function renderHospitals(){
+  const list = document.getElementById('hospitals');
+  if(!list) return;
+  list.innerHTML = '';
+  state.hospitals.forEach((h, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'hospital';
+    row.innerHTML = `<div>
+      <div style="font-weight:700">${h.name}</div>
+      <div class="bar"><span style="width:${h.occ}%; background:${h.color}"></span></div>
+      <small class="muted">Occupation: <strong>${h.occ}%</strong></small>
+    </div>
+    <div class="actions" style="gap:6px">
+      <input type="range" min="0" max="100" value="${h.occ}" style="width:120px" aria-label="occupation ${h.name}" />
+      <button class="btn secondary" data-hosp="${h.name}">Demande lits</button>
+    </div>`;
+    const slider = row.querySelector('input[type=range]');
+    slider.addEventListener('input', (e)=>{
+      const v = parseInt(e.target.value,10);
+      state.hospitals[idx].occ = v;
+      saveState();
+      renderHospitals();
+      log(`${h.name}: occupation ajustée à ${v}%`);
+    });
+    list.appendChild(row);
+  })
+  list.querySelectorAll('[data-hosp]').forEach(b=>b.addEventListener('click',e=>{
+    log(`${e.currentTarget.getAttribute('data-hosp')}: demande de lits`);
+  }));
+}
+function renderResources(){
+  const list = document.getElementById('resources');
+  if(!list) return;
+  list.innerHTML = '';
+  let totalEngages = 0;
+  state.resources.forEach(r=>{
+    totalEngages += r.engages;
+    const row = document.createElement('div');
+    row.className = 'res';
+    row.innerHTML = `<div>${r.icon}</div>
+      <div>
+        <div class="name">${r.name}</div>
+        <small class="muted">Disponibles: ${r.dispo} • Engagés: <strong>${r.engages}</strong></small>
+      </div>
+      <div class="actions">
+        <button class="btn ok" data-engager="${r.key}">Engager</button>
+        <button class="btn warn" data-rappeler="${r.key}">Rappeler</button>
+      </div>`;
+    list.appendChild(row);
+  })
+  document.getElementById('moyEngages').textContent = totalEngages;
+  list.querySelectorAll('[data-engager]').forEach(b=>b.addEventListener('click', e=>engager(e.currentTarget.getAttribute('data-engager'))));
+  list.querySelectorAll('[data-rappeler]').forEach(b=>b.addEventListener('click', e=>rappeler(e.currentTarget.getAttribute('data-rappeler'))));
+}
+function renderMap(){
+  const m = document.getElementById('map');
+  if(!m) return;
+  m.innerHTML = '';
+  const pins = [
+    { x: 22, y: 62, label: 'CH Bourges', h: true },
+    { x: 56, y: 42, label: 'CH Vierzon', h: true },
+    { x: 72, y: 28, label: 'CH St-Amand', h: true },
+    { x: 48, y: 74, label: 'SMUR 1', h: false },
+    { x: 30, y: 30, label: 'SMUR 2', h: false },
+    { x: 64, y: 60, label: 'Association', h: false },
+  ];
+  pins.forEach(p=>{
+    const d = document.createElement('div');
+    d.className = 'pin' + (p.h ? ' h' : '');
+    d.style.left = p.x+'%';
+    d.style.top = p.y+'%';
+    d.dataset.label = p.label;
+    m.appendChild(d);
+  })
+}
+
+// =========================
+//  PAGES OUVERTES (NOUVEL ONGLET)
+// =========================
+function openSection(section){
+  try{
+    const html = buildPageHTML(section, state);
+    // Ouvre une fenêtre immédiatement (évite les bloqueurs de pop-up)
+    const w = window.open('', '_blank');
+    if(!w || w.closed){
+      // Fallback blob si ouverture vide bloquée
+      const blob = new Blob([html], {type:'text/html'});
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(()=> URL.revokeObjectURL(url), 60000);
+      return;
+    }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }catch(err){
+    console.error('openSection error', err);
+    alert("Le navigateur a bloqué l'ouverture de la nouvelle page. Autorise les fenêtres pop-up pour ce site.");
+  }
+}
+
+function buildPageHTML(section, st){
+  const css = `*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:#0b1228;color:#f9fafb}header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(90deg,#0b2a66,#0d3b8a);position:sticky;top:0}h1{font-size:18px;margin:0}main{padding:16px;display:grid;gap:12px}section{background:#1f2937;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid rgba(255,255,255,.08);padding:8px;text-align:left}.muted{color:#9ca3af}.stat{display:inline-block;margin:6px 8px;padding:8px 10px;border-radius:10px;background:#0f2240;border:1px solid rgba(255,255,255,.08)}.bar{height:8px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden}.bar>span{display:block;height:100%}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;gap:8px;align-items:center;padding:8px 10px;border-radius:999px;border:1px solid #1f5b88;background:linear-gradient(180deg,#0b3759,rgba(8,49,88,.6))}.map{height:360px;border-radius:12px;background:radial-gradient(80% 60% at 30% 60%, #1c2a48, #0f1b33 70%);position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.06)}.pin{position:absolute;width:18px;height:18px;border-radius:999px;background:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.25)}.pin.h{background:#059669}.topbar{display:flex;gap:8px;align-items:center}.btn{background:#1d4ed8;border:1px solid rgba(255,255,255,.2);color:#fff;padding:6px 10px;border-radius:8px;text-decoration:none}.actions{display:flex;gap:8px;align-items:center}`;
+  const head = `<head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>SSE • ${section}</title><style>${css}</style></head>`;
+  const header = `<header><div class='topbar'><strong>SAMU • SSE</strong><span class='muted'>${section}</span></div><div>Posture: <strong id='pPosture'>${st.posture}</strong></div></header>`;
+  let content = '';
+
+  if(section==='Tableau de bord'){
+    content = `
+      <section><h2>Alertes actives</h2><div class='chips' id='pAlerts'></div><div class='actions'><input id='newAlertLieu' placeholder='Lieu' /><select id='newAlertType'><option>Attentat</option><option>Accident collectif</option><option>Catastrophe naturelle</option><option>Pollution / NRBCe</option><option>Canicule</option></select><select id='newAlertGrav'><option>VERT</option><option selected>ORANGE</option><option>ROUGE</option></select><button class='btn' id='btnAddAlert'>Ajouter</button></div></section>
+      <section><h2>Victimes</h2><div id='pVicts'></div></section>
+      <section><h2>Hôpitaux</h2><div id='pHosp' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px'></div></section>
+      <section><h2>Moyens</h2><div id='pRes'></div></section>`;
+  }
+  else if(section==='Gestion des victimes'){
+    content = `
+      <section>
+        <h2>Liste des victimes</h2>
+        <div class='actions' style='flex-wrap:wrap'>
+          <input id='vNom' placeholder='Identifiant (ex: Victime #A12)' style='min-width:220px'>
+          <select id='vTri'>
+            <option>VERT</option>
+            <option>JAUNE</option>
+            <option>ROUGE</option>
+            <option>NOIR</option>
+          </select>
+          <input id='vNote' placeholder='Notes (facultatif)' style='min-width:260px'>
+          <button class='btn' id='vAdd' title='Ajouter (Entrée)'>Ajouter</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Identifiant</th><th>Triage</th><th>Notes</th><th></th></tr>
+          </thead>
+          <tbody id='vBody'></tbody>
+        </table>
+      </section>`;
+  }
+  else if(section==='Moyens disponibles'){
+    content = `<section><h2>Récapitulatif des moyens</h2><div id='rWrap' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px'></div></section>`;
+  }
+  else if(section==='Cartographie'){
+    content = `<section><h2>Carte (démo)</h2><div id="pMap" style="height:500px; border-radius:12px;"></div><p class='muted'>Clique sur un point pour consigner un événement dans le journal.</p></section>`;
+  }
+  else if(section==='Rapport d\'historique'){
+    content = `<section><h2>Journal</h2><div id='jWrap' style='max-height:60vh;overflow:auto'></div><div class='actions'><a href='#' id='dlJson' class='btn'>Télécharger JSON</a><a href='#' id='btnPrint' class='btn'>Imprimer</a><a href='#' id='btnPurge' class='btn'>Purger</a></div></section>`;
+  }
+  else if(section==='Paramètres'){
+    content = `<section><h2>Paramètres</h2><div class='actions'>Posture: <select id='sPosture'><option>VERT</option><option ${st.posture==='ORANGE'?'selected':''}>ORANGE</option><option ${st.posture==='ROUGE'?'selected':''}>ROUGE</option></select><a href='#' id='sSave' class='btn'>Enregistrer</a></div></section>`;
+  }
+
+  const footer = `<footer style='padding:16px;text-align:center' class='muted'>Page dédiée — <a class='btn' href='#' onclick='window.close();return false;'>Fermer</a></footer>`;
+
+  // Script embarqué (même origine → accès localStorage)
+  const script = `<script>(function(){
+const KEY='${STORAGE_KEY}';
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+function save(st){localStorage.setItem(KEY, JSON.stringify(st));}
+let st = load();
+function q(s){return document.querySelector(s)}
+function render(){q('#pPosture')&& (q('#pPosture').textContent = st.posture||'ORANGE');
+  if(q('#pAlerts')){ const box=q('#pAlerts'); box.innerHTML=''; (st.alerts||[]).forEach((a,i)=>{ const b=document.createElement('button'); b.className='chip'; b.innerHTML=`+"'"+`<svg width=12 height=12><circle cx=6 cy=6 r=5 stroke="`+"'"+`+a.color+`+"'"+` stroke-width=3 fill=none/></svg>`+"'"+`+a.label; b.title='Retirer'; b.onclick=()=>{ st.alerts.splice(i,1); save(st); render(); }; box.appendChild(b); }); }
+  if(q('#pVicts')){ const c = {ROUGE:0,JAUNE:0,VERT:0,NOIR:0}; (st.victims||[]).forEach(v=>c[v.tri]=(c[v.tri]||0)+1); q('#pVicts').innerHTML = ['ROUGE','JAUNE','VERT','NOIR'].map(k=>`+"'"+`<span class=stat>`+"'"+`+k+`+"'"+`: <strong>`+"'"+`+(c[k]||0)+`+"'"+`</strong></span>`+"'"+`).join(''); }
+  if(q('#pHosp')){ q('#pHosp').innerHTML = (st.hospitals||[]).map(h=>`+"'"+`<div><div><strong>`+"'"+`+h.name+`+"'"+`</strong></div><div class=bar><span style="width:`+"'"+`+h.occ+`+"'"+`%;background:`+"'"+`+h.color+`+"'"+`"></span></div><small class=muted>Occupation `+"'"+`+h.occ+`+"'"+`%</small></div>`+"'"+`).join(''); }
+  if(q('#pRes')){ q('#pRes').innerHTML = (st.resources||[]).map(r=>`+"'"+`<div class=stat><div style="font-weight:800">`+"'"+`+r.name+`+"'"+`</div><div class=muted>Dispo `+"'"+`+r.dispo+`+"'"+` • Engagés <strong>`+"'"+`+r.engages+`+"'"+`</strong></div></div>`+"'"+`).join(''); }
+  if(q('#vBody')){ q('#vBody').innerHTML = (st.victims||[]).map((v,i)=>`+"'"+`<tr><td contenteditable data-i="`+"'"+`+i+`+"'"+`" data-f="id">`+"'"+`+v.id+`+"'"+`</td><td><select data-i="`+"'"+`+i+`+"'"+`" data-f="tri"><option`+"'"+`+(v.tri==='VERT'?' selected':'')+`+"'"+`>VERT</option><option`+"'"+`+(v.tri==='JAUNE'?' selected':'')+`+"'"+`>JAUNE</option><option`+"'"+`+(v.tri==='ROUGE'?' selected':'')+`+"'"+`>ROUGE</option><option`+"'"+`+(v.tri==='NOIR'?' selected':'')+`+"'"+`>NOIR</option></select></td><td contenteditable data-i="`+"'"+`+i+`+"'"+`" data-f="note">`+"'"+`+(v.note||'')+`+"'"+`</td><td><a href=# data-del="`+"'"+`+i+`+"'"+`" class=btn>Suppr.</a></td></tr>`+"'"+`).join(''); }
+  if(q('#rWrap')){ q('#rWrap').innerHTML = (st.resources||[]).map(r=>`+"'"+`<section><h3>`+"'"+`+r.name+`+"'"+`</h3><div class=muted>Dispo: <strong>`+"'"+`+r.dispo+`+"'"+`</strong> • Engagés: <strong>`+"'"+`+r.engages+`+"'"+`</strong></div><div class=actions><input type=number min=1 value=1 id="q_`+"'"+`+r.key+`+"'"+`"><a href=# class=btn data-act="eng" data-k="`+"'"+`+r.key+`+"'"+`">Engager</a><a href=# class=btn data-act="rap" data-k="`+"'"+`+r.key+`+"'"+`">Rappeler</a></div></section>`+"'"+`).join(''); }
+  if(q('#pMap')){ const pins=[{x:22,y:62,label:'CH Bourges',h:true},{x:56,y:42,label:'CH Vierzon',h:true},{x:72,y:28,label:'CH St-Amand',h:true},{x:48,y:74,label:'SMUR 1',h:false},{x:30,y:30,label:'SMUR 2',h:false},{x:64,y:60,label:'Association',h:false}]; const map=q('#pMap'); map.innerHTML=''; pins.forEach(p=>{ const d=document.createElement('div'); d.className='pin'+(p.h?' h':''); d.style.left=p.x+'%'; d.style.top=p.y+'%'; d.title=p.label; d.onclick=()=>{ const now=new Date().toLocaleTimeString('fr-FR'); st.journal=st.journal||[]; st.journal.unshift('['+now+'] Carte: '+p.label+' cliqué'); save(st); alert('Événement consigné: '+p.label); }; map.appendChild(d); }); }
+  if(q('#jWrap')){ q('#jWrap').innerHTML = (st.journal||[]).map(x=>`+"'"+`<div>`+"'"+`+x+`+"'"+`</div>`+"'"+`).join(''); }
+}
+render();
+window.addEventListener('storage', ()=>{ st = load(); render(); });
+// actions locales
+if(q('#btnAddAlert')){ q('#btnAddAlert').onclick=()=>{ const type=q('#newAlertType').value; const grav=q('#newAlertGrav').value; const lieu=(q('#newAlertLieu').value||'').trim(); const color=grav==='ROUGE'?'var(--bad)':(grav==='VERT'?'var(--ok)':'var(--warn)'); st.alerts=st.alerts||[]; st.alerts.unshift({label:type+' – '+lieu,color}); st.alerts=st.alerts.slice(0,12); save(st); render(); }; }
+if(q('#vAdd')){
+  const addVictime = ()=>{
+    const id=(q('#vNom').value||'').trim()||('Victime #'+((st.victims||[]).length+1));
+    const tri=q('#vTri').value; const note=(q('#vNote').value||'').trim();
+    st.victims=st.victims||[]; st.victims.push({id,tri,note,icon:'🧍'});
+    save(st); render();
+    q('#vNom').value=''; q('#vNote').value=''; q('#vNom').focus();
+  };
+  q('#vAdd').onclick=addVictime;
+  ['#vNom','#vNote'].forEach(sel=>{ const el=q(sel); if(el){ el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addVictime(); } }); }});
+}
+if(q('#vBody')){ q('#vBody').addEventListener('change', (e)=>{ const t=e.target; const i=parseInt(t.getAttribute('data-i'),10); const f=t.getAttribute('data-f'); if(!isNaN(i)&&f){ st.victims[i][f]= t.value; save(st); } }); q('#vBody').addEventListener('blur', (e)=>{ const t=e.target; if(t.hasAttribute('data-i')){ const i=parseInt(t.getAttribute('data-i'),10); const f=t.getAttribute('data-f'); st.victims[i][f]= t.textContent.trim(); save(st); } }, true); q('#vBody').addEventListener('click', (e)=>{ const a=e.target.closest('[data-del]'); if(a){ e.preventDefault(); const i=parseInt(a.getAttribute('data-del'),10); st.victims.splice(i,1); save(st); render(); } }); }
+if(q('#rWrap')){ q('#rWrap').addEventListener('click', (e)=>{ const a=e.target.closest('[data-act]'); if(!a) return; e.preventDefault(); const k=a.getAttribute('data-k'); const act=a.getAttribute('data-act'); const qn=parseInt(q('#q_'+k).value||'1',10); const r=(st.resources||[]).find(x=>x.key===k); if(!r) return; if(act==='eng'){ const n=Math.min(qn, r.dispo); r.dispo-=n; r.engages+=n; } else { const n=Math.min(qn, r.engages); r.dispo+=n; r.engages-=n; } save(st); render(); }); }
+if(q('#dlJson')){ q('#dlJson').onclick=(e)=>{ e.preventDefault(); const blob=new Blob([JSON.stringify(st,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='rapport_SSE.json'; a.click(); URL.revokeObjectURL(url); }; }
+if(q('#btnPrint')){ q('#btnPrint').onclick=(e)=>{ e.preventDefault(); window.print(); }; }
+if(q('#btnPurge')){ q('#btnPurge').onclick=(e)=>{ e.preventDefault(); if(confirm('Purger tout le journal ?')){ st.journal=[]; save(st); render(); } }; }
+if(q('#sSave')){ q('#sSave').onclick=(e)=>{ e.preventDefault(); st.posture=q('#sPosture').value; save(st); render(); alert('Paramètres enregistrés'); }; }
+})();<\/script>`;
+
+  return `<!DOCTYPE html><html lang='fr'>${head}<body>${header}<main>${content}</main>${footer}${script}</body></html>`;
+}
+
+// =========================
+//  JOURNAL
+// =========================
+function log(msg){
+  const time = new Date().toLocaleTimeString('fr-FR');
+  const line = `[${time}] ${msg}`;
+  state.journal.unshift(line);
+  saveState();
+  // aperçu court
+  const j = document.getElementById('journal');
+  if(j){ const el = document.createElement('div'); el.textContent = line; j.prepend(el); }
+  // plein journal si modal ouverte
+  const jf = document.getElementById('journalFull');
+  if(jf){ jf.innerHTML = ''; state.journal.forEach(x=>{ const d=document.createElement('div'); d.textContent=x; jf.appendChild(d); }); }
+}
+
+// =========================
+//  ACTIONS RESSOURCES
+// =========================
+function engager(key){
+  const r = state.resources.find(x=>x.key===key);
+  if(!r) return; if(r.dispo<=0){ log(`${r.name}: aucun moyen disponible`); return }
+  r.dispo--; r.engages++;
+  saveState();
+  renderResources();
+  log(`${r.name}: 1 moyen ENGAGÉ`);
+}
+function rappeler(key){
+  const r = state.resources.find(x=>x.key===key);
+  if(!r) return; if(r.engages<=0){ log(`${r.name}: aucun moyen engagé`); return }
+  r.dispo++; r.engages--;
+  saveState();
+  renderResources();
+  log(`${r.name}: 1 moyen Rappelé`);
+}
+
+// =========================
+//  MODALES & NAV BTN
+// =========================
+const modalEvent = document.getElementById('modalEvent');
+const modalVict = document.getElementById('modalVictimes');
+const modalRap = document.getElementById('modalRapports');
+const modalSet = document.getElementById('modalSettings');
+
+// Nav actions → ouvrent une nouvelle page dédiée
+$('#navDash')?.addEventListener('click', ()=> openSection('Tableau de bord'));
+$('#navVict')?.addEventListener('click', ()=> openSection('Gestion des victimes'));
+$('#navMoyens')?.addEventListener('click', ()=> openSection('Moyens disponibles'));
+$('#navMap')?.addEventListener('click', ()=> openSection('Cartographie'));
+$('#navRapports')?.addEventListener('click', ()=> openSection("Rapport d'historique"));
+$('#navParams')?.addEventListener('click', ()=> openSection('Paramètres'));
+
+// Boutons pied de page
+const btnNew = document.getElementById('btnNew');
+btnNew.addEventListener('click', ()=> modalEvent.showModal());
+const btnDeploy = document.getElementById('btnDeploy');
+btnDeploy.addEventListener('click', ()=>{
+  ['pompiers','samu','priv','asso'].forEach(k=>{ if(Math.random()>0.5) engager(k); });
+  log('Déploiement auto (démo) exécuté');
+});
+
+// Modal Nouvel événement
+modalEvent.addEventListener('close', ()=>{
+  if(modalEvent.returnValue !== 'ok') return; // cancel
+  const type = document.getElementById('type').value;
+  const grav = document.getElementById('gravite').value;
+  const lieu = document.getElementById('lieu').value.trim();
+  const details = document.getElementById('details').value.trim();
+  const color = grav==='ROUGE' ? 'var(--bad)' : grav==='VERT' ? 'var(--ok)' : 'var(--warn)';
+  state.alerts.unshift({ label: `${type} – ${lieu}`, color });
+  state.alerts = state.alerts.slice(0,12);
+  saveState();
+  renderChips();
+  log(`Événement ajouté: ${type} à ${lieu} (${grav}) ${details? '— '+details: ''}`);
+});
+
+// Modal Victimes
+$('#btnAddVictime')?.addEventListener('click', ()=>{
+  const id = $('#v_nom').value.trim() || `Victime #${state.victims.length+1}`;
+  const tri = $('#v_tri').value;
+  const note = $('#v_note').value.trim();
+  state.victims.push({ id, tri, note, icon: '🧍' });
+  saveState();
+  renderVictims();
+  log(`Victime ajoutée: ${id} (${tri})`);
+  $('#v_nom').value=''; $('#v_note').value='';
+});
+$('#btnClearVictimes')?.addEventListener('click', ()=>{
+  if(!confirm('Vider toute la liste des victimes ?')) return;
+  state.victims = [];
+  saveState();
+  renderVictims();
+  log('Liste des victimes vidée');
+});
+
+// Modal Rapports
+function fillFullJournal(){
+  const jf = document.getElementById('journalFull');
+  if(!jf) return; jf.innerHTML = '';
+  state.journal.forEach(x=>{ const d=document.createElement('div'); d.textContent=x; jf.appendChild(d); });
+}
+$('#btnDownloadRapport')?.addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `rapport_SSE_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+});
+$('#btnPurgerJournal')?.addEventListener('click', ()=>{
+  if(!confirm('Purger tout le journal ?')) return;
+  state.journal = [];
+  saveState();
+  fillFullJournal();
+  log('Journal purgé');
+});
+
+// Modal Paramètres
+$('#btnSaveSettings')?.addEventListener('click', ()=>{
+  state.posture = $('#setPosture').value;
+  $('#posture').textContent = state.posture;
+  saveState();
+  log(`Paramètres enregistrés (posture: ${state.posture})`);
+  document.getElementById('modalSettings').close('ok');
+});
+
+// MAP
+renderMap();
+
+// INIT RENDER
+renderChips();
+renderVictims();
+renderHospitals();
+renderResources();
+log('Système prêt.');
+
+// Synchro temps réel: si une autre page modifie localStorage
+window.addEventListener('storage', ()=>{ state = loadState(); renderChips(); renderVictims(); renderHospitals(); renderResources(); });
+// Synchro temps réel : storage + focus
+function refreshAll(){
+  state = loadState();
+  renderChips();
+  renderVictims();
+  renderHospitals();
+  renderResources();
+}
+window.addEventListener('storage', refreshAll);
+window.addEventListener('focus', refreshAll);
+// Sauvegarde à la fermeture (sécurité)
+window.addEventListener('beforeunload', saveState);
+</script>
+</body>
+</html>
